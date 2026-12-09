@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator QR Code - Aplikasi Web</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- QRCode Styling Library for sharp SVG & Canvas rendering -->
+    <script type="text/javascript" src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        bps: {
+                            blue: '#005596',
+                            dark: '#003B6F',
+                            green: '#68B92E',
+                            orange: '#F58220',
+                            light: '#F0F7FF'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col justify-between antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-bps-blue to-bps-dark flex items-center justify-center text-white shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Generator QR Code</h1>
+                    <p class="text-xs sm:text-sm text-slate-500 font-medium">Tautan Google Apps Script</p>
+                </div>
+            </div>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-bps-blue border border-blue-100">
+                <span class="w-2 h-2 rounded-full bg-bps-green animate-pulse"></span>
+                Siap Digunakan
+            </span>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 flex-grow">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left Column: Controls & Customization -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Link Input Card -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="qr-url" class="block text-sm font-semibold text-slate-800">Tautan / URL Tujuan</label>
+                        <button id="reset-url-btn" type="button" class="text-xs font-medium text-bps-blue hover:text-bps-dark hover:underline transition">
+                            Kembalikan Tautan Default
+                        </button>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input 
+                            type="url" 
+                            id="qr-url" 
+                            value="https://script.google.com/macros/s/AKfycbw9g0gH4qXpqYCg4EXfSNv4nJ1Upn93FLFNYDrZqr9U5KEMe-by1Clu6AQGW9jjBMBu/exec"
+                            placeholder="Masukkan URL atau teks..."
+                            class="w-full pl-4 pr-24 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-bps-blue focus:border-bps-blue focus:bg-white transition"
+                        >
+                        <button 
+                            id="copy-url-btn" 
+                            type="button"
+                            title="Salin Tautan"
+                            class="absolute right-2 px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            <span>Salin</span>
+                        </button>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">QR Code akan diperbarui secara otomatis saat Anda mengetik atau mengubah pengaturan.</p>
+                </div>
+
+                <!-- Customization Options Card -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-6">
+                    <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-bps-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                        Kustomisasi Tampilan
+                    </h2>
+
+                    <!-- Colors Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Foreground Color -->
+                        <div>
+                            <label for="fg-color" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Warna QR (Utama)</label>
+                            <div class="flex items-center gap-3 p-2 border border-slate-200 rounded-xl bg-slate-50">
+                                <input type="color" id="fg-color" value="#0f172a" class="w-9 h-9 rounded-lg cursor-pointer border-0 bg-transparent p-0">
+                                <input type="text" id="fg-color-text" value="#0F172A" maxlength="7" class="w-full bg-transparent text-sm font-mono font-semibold text-slate-700 focus:outline-none uppercase">
+                            </div>
+                        </div>
+
+                        <!-- Background Color -->
+                        <div>
+                            <label for="bg-color" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Warna Latar</label>
+                            <div class="flex items-center gap-3 p-2 border border-slate-200 rounded-xl bg-slate-50">
+                                <input type="color" id="bg-color" value="#ffffff" class="w-9 h-9 rounded-lg cursor-pointer border-0 bg-transparent p-0">
+                                <input type="text" id="bg-color-text" value="#FFFFFF" maxlength="7" class="w-full bg-transparent text-sm font-mono font-semibold text-slate-700 focus:outline-none uppercase">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preset Color Themes -->
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Tema Warna Cepat</span>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-fg="#0f172a" data-bg="#ffffff" class="preset-btn px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium flex items-center gap-2 hover:bg-slate-50 transition">
+                                <span class="w-3.5 h-3.5 rounded-full bg-slate-900 border border-slate-300"></span> Klasik Hitam
+                            </button>
+                            <button type="button" data-fg="#005596" data-bg="#ffffff" class="preset-btn px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium flex items-center gap-2 hover:bg-slate-50 transition">
+                                <span class="w-3.5 h-3.5 rounded-full bg-[#005596]"></span> Biru BPS
+                            </button>
+                            <button type="button" data-fg="#0F5132" data-bg="#ffffff" class="preset-btn px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium flex items-center gap-2 hover:bg-slate-50 transition">
+                                <span class="w-3.5 h-3.5 rounded-full bg-[#0F5132]"></span> Hijau Tua
+                            </button>
+                            <button type="button" data-fg="#4C1D95" data-bg="#ffffff" class="preset-btn px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium flex items-center gap-2 hover:bg-slate-50 transition">
+                                <span class="w-3.5 h-3.5 rounded-full bg-[#4C1D95]"></span> Ungu Modern
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Style & Error Correction Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Dot Style -->
+                        <div>
+                            <label for="dot-style" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Gaya Modul QR</label>
+                            <select id="dot-style" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-bps-blue">
+                                <option value="square" selected>Kotak Tajam (Standar)</option>
+                                <option value="rounded">Sudut Membulat (Modern)</option>
+                                <option value="dots">Titik (Dots)</option>
+                                <option value="classy-rounded">Elegan Membulat</option>
+                            </select>
+                        </div>
+
+                        <!-- Error Correction Level (Default M for long URLs) -->
+                        <div>
+                            <label for="error-level" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Tingkat Koreksi Kesalahan</label>
+                            <select id="error-level" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-bps-blue">
+                                <option value="L">Level L (7% - Paling Renggang)</option>
+                                <option value="M" selected>Level M (15% - Optimal URL Panjang)</option>
+                                <option value="Q">Level Q (25% - Rapat)</option>
+                                <option value="H">Level H (30% - Sangat Rapat)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Resolution / Export Size & Frame Label -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                        <div>
+                            <label for="export-size" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Resolusi Unduhan (PNG)</label>
+                            <select id="export-size" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-bps-blue">
+                                <option value="512">512 x 512 px (Web / Presentasi)</option>
+                                <option value="1024" selected>1024 x 1024 px (Resolusi Tinggi)</option>
+                                <option value="2048">2048 x 2048 px (Cetak Banner / Poster)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="frame-label" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Teks Bingkai Bawah (Opsional)</label>
+                            <input 
+                                type="text" 
+                                id="frame-label" 
+                                value="SCAN DI SINI"
+                                placeholder="Kosongkan jika tanpa bingkai..."
+                                maxlength="35"
+                                class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-bps-blue focus:bg-white transition"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Quiet Zone / Margin Toggle -->
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <div>
+                            <span class="text-sm font-semibold text-slate-700">Zona Tenang (Quiet Zone / Margin)</span>
+                            <p class="text-xs text-slate-500">Menambahkan tepi kosong di sekitar QR agar mudah dipindai kamera</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="quiet-zone-toggle" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-bps-blue rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-bps-blue"></div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Live Preview & Download -->
+            <div class="lg:col-span-5 lg:sticky lg:top-24">
+                <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-md border border-slate-200/90 flex flex-col items-center text-center">
+                    <span class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-4">Pratinjau Langsung</span>
+                    
+                    <!-- QR Display Card / Frame -->
+                    <div id="qr-frame-wrapper" class="p-5 rounded-2xl border-2 border-slate-200 bg-white shadow-sm transition-all duration-200 flex flex-col items-center justify-center max-w-full">
+                        <div id="canvas-container" class="flex items-center justify-center overflow-hidden rounded-lg"></div>
+                        <div id="frame-caption" class="mt-3 pt-2.5 border-t border-slate-100 w-full text-sm font-bold tracking-tight text-slate-800">
+                            SCAN DI SINI
+                        </div>
+                    </div>
+
+                    <!-- URL Badge Preview -->
+                    <div class="mt-4 px-3 py-1.5 bg-slate-100 rounded-lg max-w-full">
+                        <p id="preview-url-text" class="text-xs font-mono text-slate-600 truncate max-w-[260px] sm:max-w-[300px]">
+                            https://script.google.com/macros/s/AKfycbw9g0gH4qXpqYCg4EXfSNv4nJ1Upn93FLFNYDrZqr9U5KEMe-by1Clu6AQGW9jjBMBu/exec
+                        </p>
+                    </div>
+
+                    <!-- Action / Download Buttons -->
+                    <div class="w-full mt-6 space-y-3">
+                        <button 
+                            id="download-png-btn" 
+                            type="button"
+                            class="w-full py-3.5 px-5 bg-bps-blue hover:bg-bps-dark text-white font-semibold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2.5 active:scale-[0.99]"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            <span>Unduh PNG (Resolusi Tinggi)</span>
+                        </button>
+
+                        <button 
+                            id="download-svg-btn" 
+                            type="button"
+                            class="w-full py-3 px-5 bg-white hover:bg-slate-50 text-slate-800 font-semibold border border-slate-300 rounded-xl transition flex items-center justify-center gap-2 active:scale-[0.99]"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                            </svg>
+                            <span>Unduh Vektor (SVG)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 bg-white py-5 mt-12">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500">
+            QR Code dirender langsung di browser Anda untuk menjaga kecepatan dan privasi tautan.
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbw9g0gH4qXpqYCg4EXfSNv4nJ1Upn93FLFNYDrZqr9U5KEMe-by1Clu6AQGW9jjBMBu/exec';
+
+            // DOM Elements
+            const urlInput = document.getElementById('qr-url');
+            const resetUrlBtn = document.getElementById('reset-url-btn');
+            const copyUrlBtn = document.getElementById('copy-url-btn');
+            const fgColorInput = document.getElementById('fg-color');
+            const fgColorText = document.getElementById('fg-color-text');
+            const bgColorInput = document.getElementById('bg-color');
+            const bgColorText = document.getElementById('bg-color-text');
+            const dotStyleSelect = document.getElementById('dot-style');
+            const errorLevelSelect = document.getElementById('error-level');
+            const exportSizeSelect = document.getElementById('export-size');
+            const frameLabelInput = document.getElementById('frame-label');
+            const quietZoneToggle = document.getElementById('quiet-zone-toggle');
+            const frameWrapper = document.getElementById('qr-frame-wrapper');
+            const frameCaption = document.getElementById('frame-caption');
+            const previewUrlText = document.getElementById('preview-url-text');
+            const canvasContainer = document.getElementById('canvas-container');
+            const downloadPngBtn = document.getElementById('download-png-btn');
+            const downloadSvgBtn = document.getElementById('download-svg-btn');
+            const presetBtns = document.querySelectorAll('.preset-btn');
+
+            // Toast Notification Helper (No alert() used)
+            function showToast(message, type = 'success') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                const bgClass = type === 'success' ? 'bg-slate-900 text-white' : 'bg-red-600 text-white';
+                
+                toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+                toast.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>${message}</span>
+                `;
+                
+                container.appendChild(toast);
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-2', 'opacity-0');
+                });
+
+                setTimeout(() => {
+                    toast.classList.add('translate-y-2', 'opacity-0');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            }
+
+            // Initialize QRCodeStyling instance for Live Preview
+            const previewSize = 260;
+            const qrCode = new QRCodeStyling({
+                width: previewSize,
+                height: previewSize,
+                type: 'svg',
+                data: DEFAULT_URL,
+                margin: quietZoneToggle.checked ? 10 : 0,
+                qrOptions: {
+                    errorCorrectionLevel: errorLevelSelect.value
+                },
+                dotsOptions: {
+                    color: fgColorInput.value,
+                    type: dotStyleSelect.value
+                },
+                backgroundOptions: {
+                    color: bgColorInput.value
+                },
+                cornersSquareOptions: {
+                    type: dotStyleSelect.value === 'dots' ? 'dot' : (dotStyleSelect.value === 'square' ? 'square' : 'extra-rounded'),
+                    color: fgColorInput.value
+                },
+                cornersDotOptions: {
+                    type: dotStyleSelect.value === 'dots' ? 'dot' : 'square',
+                    color: fgColorInput.value
+                }
+            });
+
+            // Render immediately on load
+            qrCode.append(canvasContainer);
+
+            // Update QR Code function
+            function updateQRCode() {
+                const currentData = urlInput.value.trim() || ' ';
+                const fgColor = fgColorInput.value;
+                const bgColor = bgColorInput.value;
+                const dotStyle = dotStyleSelect.value;
+                const errorLevel = errorLevelSelect.value;
+                const labelText = frameLabelInput.value.trim();
+                const hasQuietZone = quietZoneToggle.checked;
+
+                previewUrlText.textContent = urlInput.value.trim() || '(Tautan kosong)';
+
+                // Update Frame appearance
+                frameWrapper.style.backgroundColor = bgColor;
+                if (labelText) {
+                    frameCaption.textContent = labelText;
+                    frameCaption.style.color = fgColor;
+                    frameCaption.classList.remove('hidden');
+                } else {
+                    frameCaption.classList.add('hidden');
+                }
+
+                // Update QR instance
+                qrCode.update({
+                    data: currentData,
+                    margin: hasQuietZone ? 10 : 0,
+                    qrOptions: {
+                        errorCorrectionLevel: errorLevel
+                    },
+                    dotsOptions: {
+                        color: fgColor,
+                        type: dotStyle
+                    },
+                    backgroundOptions: {
+                        color: bgColor
+                    },
+                    cornersSquareOptions: {
+                        type: dotStyle === 'dots' ? 'dot' : (dotStyle === 'square' ? 'square' : 'extra-rounded'),
+                        color: fgColor
+                    },
+                    cornersDotOptions: {
+                        type: dotStyle === 'dots' ? 'dot' : 'square',
+                        color: fgColor
+                    }
+                });
+            }
+
+            // Event Listeners for Inputs
+            urlInput.addEventListener('input', updateQRCode);
+            dotStyleSelect.addEventListener('change', updateQRCode);
+            errorLevelSelect.addEventListener('change', updateQRCode);
+            frameLabelInput.addEventListener('input', updateQRCode);
+            quietZoneToggle.addEventListener('change', updateQRCode);
+
+            // Sync Color Pickers & Text Inputs
+            fgColorInput.addEventListener('input', (e) => {
+                fgColorText.value = e.target.value.toUpperCase();
+                updateQRCode();
+            });
+
+            fgColorText.addEventListener('input', (e) => {
+                let val = e.target.value;
+                if (!val.startsWith('#')) val = '#' + val;
+                if (/^#[0-9A-F]{6}$/i.test(val)) {
+                    fgColorInput.value = val;
+                    updateQRCode();
+                }
+            });
+
+            bgColorInput.addEventListener('input', (e) => {
+                bgColorText.value = e.target.value.toUpperCase();
+                updateQRCode();
+            });
+
+            bgColorText.addEventListener('input', (e) => {
+                let val = e.target.value;
+                if (!val.startsWith('#')) val = '#' + val;
+                if (/^#[0-9A-F]{6}$/i.test(val)) {
+                    bgColorInput.value = val;
+                    updateQRCode();
+                }
+            });
+
+            // Preset Color Buttons
+            presetBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const fg = btn.getAttribute('data-fg');
+                    const bg = btn.getAttribute('data-bg');
+                    fgColorInput.value = fg;
+                    fgColorText.value = fg.toUpperCase();
+                    bgColorInput.value = bg;
+                    bgColorText.value = bg.toUpperCase();
+                    updateQRCode();
+                });
+            });
+
+            // Reset URL Button
+            resetUrlBtn.addEventListener('click', () => {
+                urlInput.value = DEFAULT_URL;
+                updateQRCode();
+                showToast('Tautan dikembalikan ke default');
+            });
+
+            // Copy URL Button (Using document.execCommand fallback for iframe safety)
+            copyUrlBtn.addEventListener('click', () => {
+                urlInput.select();
+                urlInput.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showToast('Tautan berhasil disalin ke papan klip!');
+                } catch (err) {
+                    showToast('Gagal menyalin tautan', 'error');
+                }
+                window.getSelection().removeAllRanges();
+            });
+
+            // High-Res PNG Export (Includes optional frame caption cleanly rendered on canvas)
+            downloadPngBtn.addEventListener('click', async () => {
+                const exportSize = parseInt(exportSizeSelect.value, 10);
+                const labelText = frameLabelInput.value.trim();
+                const fgColor = fgColorInput.value;
+                const bgColor = bgColorInput.value;
+                const dotStyle = dotStyleSelect.value;
+                const hasQuietZone = quietZoneToggle.checked;
+
+                // Create a high-res QR instance
+                const highResQR = new QRCodeStyling({
+                    width: exportSize,
+                    height: exportSize,
+                    type: 'canvas',
+                    data: urlInput.value.trim() || ' ',
+                    margin: hasQuietZone ? Math.round(exportSize * 0.04) : 0,
+                    qrOptions: {
+                        errorCorrectionLevel: errorLevelSelect.value
+                    },
+                    dotsOptions: {
+                        color: fgColor,
+                        type: dotStyle
+                    },
+                    backgroundOptions: {
+                        color: bgColor
+                    },
+                    cornersSquareOptions: {
+                        type: dotStyle === 'dots' ? 'dot' : (dotStyle === 'square' ? 'square' : 'extra-rounded'),
+                        color: fgColor
+                    },
+                    cornersDotOptions: {
+                        type: dotStyle === 'dots' ? 'dot' : 'square',
+                        color: fgColor
+                    }
+                });
+
+                try {
+                    const rawBlob = await highResQR.getRawData('png');
+                    const img = new Image();
+                    img.src = URL.createObjectURL(rawBlob);
+
+                    img.onload = () => {
+                        const finalCanvas = document.createElement('canvas');
+                        const ctx = finalCanvas.getContext('2d');
+
+                        if (labelText) {
+                            const padding = hasQuietZone ? Math.round(exportSize * 0.05) : Math.round(exportSize * 0.02);
+                            const captionHeight = Math.round(exportSize * 0.14);
+                            finalCanvas.width = exportSize + (padding * 2);
+                            finalCanvas.height = exportSize + (padding * 2) + captionHeight;
+
+                            // Fill background
+                            ctx.fillStyle = bgColor;
+                            ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+
+                            // Draw QR
+                            ctx.drawImage(img, padding, padding, exportSize, exportSize);
+
+                            // Draw subtle divider line
+                            ctx.strokeStyle = fgColor + '22';
+                            ctx.lineWidth = Math.max(2, Math.round(exportSize * 0.003));
+                            ctx.beginPath();
+                            ctx.moveTo(padding * 1.5, exportSize + padding);
+                            ctx.lineTo(finalCanvas.width - (padding * 1.5), exportSize + padding);
+                            ctx.stroke();
+
+                            // Draw Caption Text
+                            ctx.fillStyle = fgColor;
+                            const fontSize = Math.round(exportSize * 0.052);
+                            ctx.font = `bold ${fontSize}px Inter, sans-serif`;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(labelText, finalCanvas.width / 2, exportSize + padding + (captionHeight * 0.55));
+                        } else {
+                            finalCanvas.width = exportSize;
+                            finalCanvas.height = exportSize;
+                            ctx.drawImage(img, 0, 0);
+                        }
+
+                        // Trigger download
+                        const link = document.createElement('a');
+                        link.download = `QR-GoogleAppsScript-${exportSize}px.png`;
+                        link.href = finalCanvas.toDataURL('image/png');
+                        link.click();
+                        URL.revokeObjectURL(img.src);
+                        showToast(`QR Code PNG (${exportSize}px) berhasil diunduh!`);
+                    };
+                } catch (error) {
+                    showToast('Terjadi kesalahan saat membuat file PNG.', 'error');
+                }
+            });
+
+            // SVG Export
+            downloadSvgBtn.addEventListener('click', () => {
+                qrCode.download({
+                    name: 'QR-GoogleAppsScript',
+                    extension: 'svg'
+                });
+                showToast('QR Code SVG berhasil diunduh!');
+            });
+        });
+    </script>
+</body>
+</html>
